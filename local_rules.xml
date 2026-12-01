@@ -1,0 +1,131 @@
+<!--
+  Hive SOC Lab: custom Wazuh rules for the nginx JSON access log.
+  Install on the MANAGER:  /var/ossec/etc/rules/local_rules.xml  (append, do not overwrite your other rules)
+  Rule IDs 100100-100199 are reserved for this project (Wazuh reserves 100000-120000 for custom rules).
+
+  nginx logs the raw request URI, so attacker payloads usually appear URL-encoded
+  (%27 = ', %20 = space, %3C = <). Every pattern below therefore matches the plain AND the encoded form.
+-->
+<group name="soc_lab,web,nginx,">
+
+  <!-- Base rule: any nginx JSON access-log event. Level 0 = never alerts by itself. -->
+  <rule id="100100" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="request_method" type="pcre2">^[A-Z]+$</field>
+    <field name="uri" type="pcre2">.+</field>
+    <description>SOC lab: nginx JSON access log event</description>
+  </rule>
+
+  <!-- SQL injection -->
+  <rule id="100110" level="10">
+    <if_sid>100100</if_sid>
+    <field name="uri" type="pcre2">(?i)(union(?:\s|%20|\+)+(?:all(?:\s|%20|\+)+)?select|(?:'|%27)(?:\s|%20|\+)*(?:or|and)(?:\s|%20|\+)|(?:'|%27)(?:\s|%20|\+)*(?:--|%2d%2d|#|%23)|(?:\bor\b|\band\b)(?:\s|%20|\+)+(?:'|%27)?\d+(?:'|%27)?(?:\s|%20|\+)*(?:=|%3d)|(?:sleep|benchmark)(?:\s|%20)*(?:\(|%28)(?:\s|%20)*\d|information_schema)</field>
+    <description>SOC lab: SQL injection attempt against the web app ($(srcip))</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack,web_attack,sql_injection,</group>
+  </rule>
+
+  <!-- Cross-site scripting -->
+  <rule id="100111" level="10">
+    <if_sid>100100</if_sid>
+    <field name="uri" type="pcre2">(?i)(&lt;|%3c)(?:script|svg|img|iframe|body)|(?:onerror|onload|onmouseover)(?:\s|%20)*=|javascript(?::|%3a)</field>
+    <description>SOC lab: cross-site scripting (XSS) attempt ($(srcip))</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack,web_attack,xss,</group>
+  </rule>
+
+  <!-- Path traversal / local file inclusion -->
+  <rule id="100112" level="10">
+    <if_sid>100100</if_sid>
+    <field name="uri" type="pcre2">(?i)(?:\.\./|\.\.%2f|%2e%2e(?:/|%2f)|\.\.\\|%2e%2e%5c)|(?:/|%2f)etc(?:/|%2f)(?:passwd|shadow)|win\.ini|boot\.ini</field>
+    <description>SOC lab: path traversal or local file inclusion attempt ($(srcip))</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack,web_attack,path_traversal,</group>
+  </rule>
+
+  <!-- Command injection -->
+  <rule id="100115" level="12">
+    <if_sid>100100</if_sid>
+    <field name="uri" type="pcre2">(?i)(?:;|%3b|\||%7c|`|%60|\$\(|%24%28)(?:\s|%20|\+)*(?:cat|ls|id|whoami|uname|wget|curl|nc|bash|sh|ping)(?:\s|%20|\+|$|&amp;)</field>
+    <description>SOC lab: OS command injection attempt ($(srcip))</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack,web_attack,command_injection,</group>
+  </rule>
+
+  <!-- Log4Shell-style JNDI lookups -->
+  <rule id="100116" level="12">
+    <if_sid>100100</if_sid>
+    <field name="uri" type="pcre2">(?i)(?:\$|%24)(?:\{|%7b)(?:jndi|lower|upper|env)</field>
+    <description>SOC lab: JNDI / Log4Shell style lookup in request ($(srcip))</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>attack,web_attack,log4shell,</group>
+  </rule>
+
+  <!-- Automated scanner user agents -->
+  <rule id="100113" level="8">
+    <if_sid>100100</if_sid>
+    <field name="http_user_agent" type="pcre2">(?i)(sqlmap|nikto|nmap|masscan|zgrab|gobuster|dirbuster|dirb/|wpscan|nuclei|acunetix|nessus|openvas|whatweb|feroxbuster|wfuzz)</field>
+    <description>SOC lab: known scanner tool in User-Agent ($(srcip))</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>recon,web_scan,</group>
+  </rule>
+
+  <!-- Probes for sensitive files and admin panels -->
+  <rule id="100114" level="8">
+    <if_sid>100100</if_sid>
+    <field name="uri" type="pcre2">(?i)(?:/\.env|/\.git(?:/|$)|/\.aws/|/\.ssh/|wp-login\.php|xmlrpc\.php|/phpmyadmin|/server-status|/actuator(?:/|$)|/config\.php|/\.DS_Store|/backup\.(?:zip|sql|tar))</field>
+    <description>SOC lab: probe for sensitive file or admin panel ($(srcip))</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>recon,web_scan,</group>
+  </rule>
+
+  <!-- Many 404s from one source = directory brute force. Base rule is level 0 so single 404s stay quiet. -->
+  <rule id="100120" level="0">
+    <if_sid>100100</if_sid>
+    <field name="status" type="pcre2">^404$</field>
+    <description>SOC lab: HTTP 404 response</description>
+  </rule>
+
+  <rule id="100121" level="10" frequency="15" timeframe="30">
+    <if_matched_sid>100120</if_matched_sid>
+    <same_source_ip />
+    <description>SOC lab: 15+ HTTP 404s in 30s from one source (directory brute force or scanner) ($(srcip))</description>
+    <mitre>
+      <id>T1595.003</id>
+    </mitre>
+    <group>recon,web_scan,</group>
+  </rule>
+
+  <!-- Failed logins to the Juice Shop API, then a burst of them = brute force / credential stuffing -->
+  <rule id="100125" level="0">
+    <if_sid>100100</if_sid>
+    <field name="uri" type="pcre2">^/rest/user/login</field>
+    <field name="status" type="pcre2">^401$</field>
+    <description>SOC lab: failed web login</description>
+  </rule>
+
+  <rule id="100126" level="10" frequency="8" timeframe="60">
+    <if_matched_sid>100125</if_matched_sid>
+    <same_source_ip />
+    <description>SOC lab: 8+ failed web logins in 60s from one source (brute force or credential stuffing) ($(srcip))</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>attack,authentication_failures,</group>
+  </rule>
+
+</group>
