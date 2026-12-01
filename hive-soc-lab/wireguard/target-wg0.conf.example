@@ -1,0 +1,11 @@
+# /etc/wireguard/wg0.conf on an AWS target.
+# You normally do NOT write this by hand: scripts/target-finish-setup.sh creates it.
+
+[Interface]
+Address = 10.66.0.11/24
+ListenPort = 51820
+PrivateKey = <TARGET_PRIVATE_KEY>
+
+[Peer]
+PublicKey = <MANAGER_PUBLIC_KEY>
+AllowedIPs = 10.66.0.1/32

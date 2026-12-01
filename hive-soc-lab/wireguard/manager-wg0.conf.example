@@ -1,0 +1,20 @@
+# /etc/wireguard/wg0.conf on the Wazuh manager VM (your home lab).
+# The manager CONNECTS OUT to each AWS target, so your home router needs no port forwarding.
+
+[Interface]
+Address = 10.66.0.1/24
+PrivateKey = <MANAGER_PRIVATE_KEY>      # from: wg genkey
+
+# --- AWS web target ---
+[Peer]
+PublicKey = <WEB_TARGET_PUBLIC_KEY>     # printed by target-finish-setup.sh
+Endpoint = <WEB_TARGET_PUBLIC_IP>:51820
+AllowedIPs = 10.66.0.11/32
+PersistentKeepalive = 25                # keeps the NAT hole open
+
+# --- Add more targets the same way (HiveWatch honeypot = 10.66.0.12) ---
+# [Peer]
+# PublicKey = <HONEYPOT_PUBLIC_KEY>
+# Endpoint = <HONEYPOT_PUBLIC_IP>:51820
+# AllowedIPs = 10.66.0.12/32
+# PersistentKeepalive = 25

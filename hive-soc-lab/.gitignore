@@ -1,0 +1,25 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log
+
+# Secrets and keys: NEVER commit
+*.pem
+*.key
+*.priv
+privatekey
+publickey
+wg*.conf
+!wireguard/*.example
+.env
+wazuh-install-files.tar
+wazuh-passwords.txt
+
+# Local data
+__pycache__/
+*.pyc
+*.log
+!wazuh/tests/sample-logs/*.log
