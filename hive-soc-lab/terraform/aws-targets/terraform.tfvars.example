@@ -1,9 +1,0 @@
-# Copy to terraform.tfvars (git-ignored) and fill in.
-region         = "ap-southeast-2"
-admin_cidr     = "203.0.113.25/32"          # YOUR public IP, find it at https://checkip.amazonaws.com
-ssh_public_key = "ssh-ed25519 AAAA... you@laptop"
-
-# instance_type   = "t3.small"
-# wazuh_version   = "4.14"                  # must match (or be older than) your Wazuh manager
-# lockdown_egress = false                   # set true AFTER setup is finished
-# budget_email    = "you@example.com"

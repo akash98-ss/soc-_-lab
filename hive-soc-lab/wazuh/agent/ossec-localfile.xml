@@ -1,6 +1,0 @@
-<!-- Add this block inside <ossec_config> in /var/ossec/etc/ossec.conf on the web target.
-     scripts/target-finish-setup.sh already does this for you. -->
-<localfile>
-  <log_format>json</log_format>
-  <location>/var/log/soc-web/access.json</location>
-</localfile>
