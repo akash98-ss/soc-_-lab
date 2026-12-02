@@ -129,14 +129,15 @@ resource "aws_instance" "web" {
   }
 
   user_data_replace_on_change = true
-  user_data = templatefile("${path.module}/user_data.sh.tftpl", {
-    compose_b64   = base64encode(file("${path.module}/../../targets/web/docker-compose.yml"))
-    nginx_b64     = base64encode(file("${path.module}/../../targets/web/nginx/nginx.conf"))
-    finish_b64    = base64encode(file("${path.module}/../../scripts/target-finish-setup.sh"))
+  # replace(..., "\r", "") removes Windows line endings, which would break scripts on Linux
+  user_data = replace(templatefile("${path.module}/user_data.sh.tftpl", {
+    compose_b64   = base64encode(replace(file("${path.module}/../../targets/web/docker-compose.yml"), "\r", ""))
+    nginx_b64     = base64encode(replace(file("${path.module}/../../targets/web/nginx/nginx.conf"), "\r", ""))
+    finish_b64    = base64encode(replace(file("${path.module}/../../scripts/target-finish-setup.sh"), "\r", ""))
     wazuh_version = var.wazuh_version
     wireguard_ip  = var.wireguard_ip
     manager_wg_ip = var.manager_wireguard_ip
-  })
+  }), "\r", "")
 
   tags = { Name = "soc-lab-web-target" }
 }

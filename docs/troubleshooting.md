@@ -14,6 +14,7 @@
 | Frequency rule never fires | See "Known things to verify" in [step 6](06-detection-rules.md) |
 | Dashboard certificate warning | Expected (self-signed certificate) |
 | Out of disk space on Wazuh | `logall_json` is still on. Set it back to `no` |
+| `bad interpreter` or `^M` in a script on the server | Windows line endings (CRLF). The repo ships a `.gitattributes` that forces LF, and Terraform strips `\r`. If you still see it, run `git add --renormalize .` |
 | Instance IP changed | You stopped and started it. Run `terraform output`, and update the WireGuard `Endpoint` |
 
 Still stuck? Open an issue and include the **exact error text** (remove IPs, keys and passwords first).
